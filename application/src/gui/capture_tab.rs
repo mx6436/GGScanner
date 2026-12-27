@@ -848,8 +848,12 @@ fn update_phase(tab: &mut CaptureTabState) {
         }
     }
 
-    // Transition: Initializing → Waiting (when capture starts)
-    if tab.phase == Phase::Initializing && tab.capture_state.try_lock().is_ok_and(|s| s.capturing) {
+    if tab.phase == Phase::Initializing
+        && tab
+            .capture_state
+            .try_lock()
+            .is_ok_and(|s| s.capturing && s.listener_ready)
+    {
         tab.phase = Phase::Waiting;
     }
 
@@ -940,6 +944,20 @@ mod feedback_tests {
                 assert_eq!(error.technical_details(lang), details);
             }
         }
+    }
+
+    #[test]
+    fn waits_for_the_listener_before_prompting_for_login() {
+        let mut tab = CaptureTabState::new(String::new());
+        tab.phase = Phase::Initializing;
+        tab.capture_state.lock().unwrap().capturing = true;
+
+        tab.tick();
+        assert_eq!(tab.phase, Phase::Initializing);
+
+        tab.capture_state.lock().unwrap().listener_ready = true;
+        tab.tick();
+        assert_eq!(tab.phase, Phase::Waiting);
     }
 
     #[test]

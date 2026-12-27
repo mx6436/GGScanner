@@ -37,7 +37,7 @@ Both editions work with both games. Switch games at the top of the window. Each 
 
 **Just planning builds?** Stop after importing. Manager is optional and can change in-game equipment or item marks. Review the account, targets and proposed changes first. Keep your exports private.
 
-**Linux** · [Experimental OCR builds](docs/LINUX.md) use Wine or Proton game windows on X11 or XWayland with SDR. Native Wayland game windows, packet capture and self-update are unsupported.
+**Linux** · [Experimental builds](docs/LINUX.md) use Wine or Proton game windows on X11 or XWayland with SDR. The native `GGScanner` capture build supports Genshin packet capture; Star Rail packet capture remains Windows-only. Native Wayland game windows and self-update are unsupported.
 
 ## Helping out
 

@@ -37,7 +37,7 @@
 
 **只想试配装？** 导入到这里就够了。管理功能是可选的，可能会改变游戏内的装备穿戴或物品标记。使用前请核对账号、目标和操作清单。导出文件请自己保管。
 
-**Linux**　[实验版 OCR](docs/LINUX.md) 支持 Wine 或 Proton 下的 X11、XWayland 游戏窗口，请使用 SDR。暂不支持原生 Wayland 游戏窗口、抓包和自动更新。
+**Linux**　[实验版](docs/LINUX.md) 支持 Wine 或 Proton 下的 X11、XWayland 游戏窗口，请使用 SDR。原生 `GGScanner` 抓包版支持原神抓包，星穹铁道抓包仍仅支持 Windows。暂不支持原生 Wayland 游戏窗口和自动更新。
 
 ## 一起改进
 
