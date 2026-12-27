@@ -25,16 +25,20 @@ ndarray = { version = "0.16", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 fontdb = "0.24"
-# X11/XWayland backend: window discovery, EWMH activation, GetImage capture,
-# XTest input injection. Covers both X11 sessions and Wayland sessions where
-# the game runs as an XWayland window.
-x11rb = { version = "0.13", features = ["xtest"] }
-# Canonical keysym constants + Unicode↔keysym (winit/alacritty ecosystem).
-xkeysym = "0.2"
-# Canonical evdev KEY_/BTN_ constants for the uinput/ydotool path.
+# Gamescope controller: Wayland discovery of the gamescope_pipewire node,
+# PipeWire output capture and libei (EIS) input injection.
+wayland-client = "0.31"
+wayland-backend = "0.3"
+wayland-scanner = "0.31"
+libloading = "0.8"
+# Canonical evdev KEY_/BTN_ constants for key and button injection.
 evdev = "0.13"
 # `localtime_r` for local (timezone-aware) log timestamps.
 libc = "0.2"
+
+[build-dependencies]
+cc = "1"
+pkg-config = "0.3"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 screenshots = { version = "0.8" }

@@ -1,2 +1,1 @@
-pub mod linux_control;
-pub mod uinput_dev;
+pub mod gamescope_control;

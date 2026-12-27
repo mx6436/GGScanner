@@ -1,38 +1,84 @@
 # Linux port (experimental)
 
-`GGScannerOCR` is the native Linux executable, with the current shared GUI and
-CLI. Linux builds are CI artifacts, not additional public release downloads.
-CI packages the executable and this guide in a tar.gz to preserve Unix executable
-permissions. Public Windows downloads are `GGScanner.exe`, `GGScannerOCR.exe`, and
-`update.json`, plus old-name compatibility copies until 2026-11-21.
+`GGScannerOCR` is the native Linux executable, with the shared GUI and CLI.
+Linux builds are CI artifacts, not additional public release downloads. CI
+packages the executable and this guide in a tar.gz to preserve Unix executable
+permissions. Public Windows downloads are `GGScanner.exe`, `GGScannerOCR.exe`,
+and `update.json`, plus old-name compatibility copies until 2026-11-21.
 Do not run a Windows updater asset on Linux.
 
-## Mode boundaries
+## Gamescope controller
+
+On Linux the game is controlled through a **gamescope** instance:
+
+- **Capture**: `gamescope_pipewire` (Wayland on `$XDG_RUNTIME_DIR/gamescope-<n>`)
+  advertises the PipeWire node of the gamescope main output; `wl_output`
+  advertises its size. Frames are read directly from the session PipeWire daemon
+  (`gamescope_pipewire.c` is a port of MaaFramework's `PipeWireScreencap`).
+- **Input**: libei connects to the gamescope EIS socket
+  `$XDG_RUNTIME_DIR/gamescope-<n>-ei` and emulates a virtual absolute pointer,
+  buttons, wheel and keyboard in gamescope's output coordinate space (port of
+  MaaFramework's `EiInput`).
+
+There is no window discovery, focus activation, X11/XWayland dependency,
+`/dev/uinput` permission requirement or ydotool daemon. The whole gamescope
+output is the game surface, so coordinates are always `(0, 0) .. (width, height)`
+and window-manager tiling cannot offset clicks.
 
 | Mode | Linux implementation | Validation limit |
 | --- | --- | --- |
-| Genshin characters, weapons, artifacts, achievements OCR | X11 capture + XTEST/uinput, existing scanners and GOOD v3 export | No live-game run in this review |
-| Genshin manager and HTTP scan API | Same controller and job/cache contracts | Core/API tests; no live lock/equip run |
-| Star Rail characters, light cones, relics OCR | Native device, shared OCR/scanner and HSR-Scanner v4 export | Experimental; simulated tests and X11 device fixture |
-| Star Rail attended relic manager | Same native device, geometry/focus checks and existing journal/plan rules | No live-game mutations tested |
-| Packet capture | Genshin: libpcap 1.10+ and `CAP_NET_RAW`; Star Rail: Windows only | Genshin: packet decoding observed during a live login; idle reader shutdown tested in a private network namespace |
-| HDR / native wine-wayland game windows | Unsupported | Use SDR and Wine/Proton X11/XWayland |
+| Genshin characters, weapons, artifacts, achievements OCR | gamescope PipeWire capture + libei input, existing scanners and GOOD v3 export | Requires a live gamescope session |
+| Genshin manager and HTTP scan API | Same controller and job/cache contracts | Core/API tests; no live lock/equip run in CI |
+| Star Rail characters, light cones, relics OCR | Same controller, shared OCR/scanner and HSR-Scanner v4 export | Experimental; simulated tests |
+| Star Rail attended relic manager | Same controller and journal/plan rules | No live-game mutations tested in CI |
+| Packet capture | Genshin: libpcap 1.10+ and `CAP_NET_RAW`; Star Rail: Windows only | Genshin: packet decoding observed during a live login |
+| HDR | Unsupported | Use SDR |
 | Self-update | Skipped on Linux | Rebuild or replace the native binary manually |
 
-Keep the game mapped, in front and unobscured. Core X11 `GetImage` does not
-guarantee valid pixels for obscured windows on every compositor. Native Wayland
-GUI rendering is supported, but the *game* must still be an X11/XWayland client.
-Remove `PROTON_ENABLE_WAYLAND=1` / Wine `Graphics=wayland` if discovery cannot see
-the game. Genshin requires the Simplified Chinese client and 16:9; Star Rail
-retains its existing language, semantic-validation and minimum-size rules.
+## Launching the game under gamescope
+
+The gamescope output must be **16:9** and the game must render into gamescope.
+For example, with Lutris/Steam launch options:
+
+```sh
+gamescope -W 1920 -H 1080 -w 1920 -h 1080 -f -- %command%
+```
+
+A smaller nested output works too, for example
+`gamescope -w 1280 -h 720 -b -- ...` (the detected output is 1280x720). The
+negotiated PipeWire frame size must match the `wl_output` size; mismatches are
+reported as an initialization error. Genshin requires the Simplified Chinese
+client and 16:9; Star Rail retains its existing language, semantic-validation
+and minimum-size rules.
+
+If several gamescope instances are running, select one explicitly:
+
+```sh
+GGSCANNER_GAMESCOPE_DISPLAY=1 ./target/release/GGScannerOCR
+```
+
+List running instances, inspect the PipeWire node/EIS socket/size, and test
+capture or input without starting a scan:
+
+```sh
+cargo run -p yas_core --example gamescope_probe
+cargo run -p yas_core --example gamescope_probe -- capture out.png
+cargo run -p yas_core --example gamescope_probe -- click 960 540
+cargo run -p yas_core --example gamescope_probe -- scroll 1
+cargo run -p yas_core --example gamescope_probe -- key c
+```
 
 ## Build and launch (Ubuntu 24.04, x86_64)
 
+Build dependencies include PipeWire development headers (the C capture shim
+links `libpipewire-0.3`); libei is loaded dynamically at runtime and needs
+`libei.so.1` on the loader path (or `GGSCANNER_LIBEI_PATH`).
+
 ```sh
 sudo apt-get update
-sudo apt-get install -y build-essential pkg-config libssl-dev libxdo-dev \
-  libxcb1-dev libxrandr-dev libwayland-dev libxkbcommon-dev fonts-noto-cjk \
-  libpcap-dev xvfb xauth
+sudo apt-get install -y build-essential pkg-config libssl-dev \
+  libpipewire-0.3-dev libspa-0.2-dev libwayland-dev libxkbcommon-dev \
+  libpcap-dev fonts-noto-cjk
 rustup toolchain install 1.95.0 --profile minimal --component rustfmt
 git lfs pull
 cargo build --locked --release --bin GGScannerOCR
@@ -47,161 +93,48 @@ sudo setcap cap_net_raw=ep ./target/release/GGScanner
 ```
 
 Reapply `setcap` after replacing or rebuilding `GGScanner`. If Achievements
-is selected, open the in-game Achievements screen when prompted.
-Capture reads interfaces that expose Ethernet frames. If the game routes
-through a VPN that does not expose Ethernet frames, check the startup log
-for skipped interfaces and their reasons.
+is selected, open the in-game Achievements screen when prompted. Capture reads
+interfaces that expose Ethernet frames. If the game routes through a VPN that
+does not expose Ethernet frames, check the startup log for skipped interfaces
+and their reasons.
 
 For website continuous import, open Genshin **Manager** in `GGScanner`, enable
-**Continuous Sync (Capture)**, and click **Start server**. Wait for **Capture
-ready — log into the game**, then enter the game world (return to the title
-screen first if already logged in). The website uses the Manager's HTTP port,
-`8765` by default. See [Continuous capture API](CONTINUOUS_CAPTURE.md).
+**Continuous Sync (Capture)**, and click **Start server**. See
+[Continuous capture API](CONTINUOUS_CAPTURE.md).
 
 Do not launch the GUI with `sudo`. System CJK fonts are discovered through
-fontdb only on Linux, including the collection face index. Missing fonts should
-be installed through the distribution, for example `fonts-noto-cjk` above.
+fontdb only on Linux. Missing fonts should be installed through the
+distribution, for example `fonts-noto-cjk` above.
 
 ONNX Runtime detection uses `ORT_DYLIB_PATH`, an executable-adjacent
-`libonnxruntime.so`, then the system loader. Supply a compatible CPU ONNX Runtime
-1.22 library. Otherwise the GUI downloads it; the CLI prompts first. Automatic
-download is x86_64 only. Huawei/NuGet native libraries and GitHub release mirrors
-race concurrently, with SHA-256 verification before installation. NuGet Range
-requests retrieve only the Linux library; release archives supply the versioned
-regular library, not its empty symlink. See [download policy](DOWNLOADS.md).
-A configured library
-still has to load and support the models: file detection alone is not an
-inference test. An incompatible system install must be replaced or overridden
-with `ORT_DYLIB_PATH`.
+`libonnxruntime.so`, then the system loader (ONNX Runtime 1.22). Otherwise the
+GUI downloads it; the CLI prompts first. See [download policy](DOWNLOADS.md).
 
-## Input access
+## Input and cancellation
 
-X11 prefers XTEST after checking that fake motion actually moves the pointer.
-Wayland prefers direct `/dev/uinput`, with XTEST fallback if it works. No
-ydotool service is used. Test discovery with:
+Input goes through gamescope's EIS socket using libei. Gamescope must be built
+with libei input emulation (the standard NixOS/Steam builds are). If
+`libei.so.1` is not found by the loader, set `GGSCANNER_LIBEI_PATH` to the
+library path. Pointer coordinates are clamped to the gamescope output; no
+pointer readback or acceleration compensation is needed because absolute motion
+is delivered directly to gamescope.
 
-```sh
-cargo run -p yas_core --example x11_probe
-```
+Because the EIS sender cannot observe the physical mouse, **right-click
+cancellation is unavailable on Linux under gamescope**. Use the GUI Stop button
+or another cancellation token source. Star Rail rejects geometry drift and
+loss of the gamescope instance before sending more input.
 
-If uinput is needed, first inspect `ls -l /dev/uinput` and distribution policy.
-Membership in `input` alone does not grant access on every distribution. An
-administrator can use a dedicated group and a rule such as
-`/etc/udev/rules.d/70-goodscanner-uinput.rules`:
-
-```udev
-SUBSYSTEM=="misc", KERNEL=="uinput", GROUP="goodscanner-input", MODE="0660"
-```
-
-Create that group, add the intended user, load the `uinput` module if needed,
-reload/trigger the rule, then log out/in. Access grants system-wide input
-injection; scope it to the intended user. The scanner reports unavailable
-input before navigation begins.
-
-The virtual pointer uses relative motion with position readback and speed
-calibration; unverifiable moves fail instead of silently clicking elsewhere.
-Use a flat acceleration profile. The optional virtual touchscreen handles
-absolute clicks; `GOODSCANNER_TOUCH_CLICK=0` selects the verified pointer path.
-Multi-output Wayland touchscreen mapping and fractional scaling vary by
-compositor and remain unvalidated. Use a single output for initial testing.
-Do not change monitor arrangement or move the game during a run. Star Rail
-rejects geometry drift and foreground loss before sending more input.
-
-Right-click cancellation is polled through the X server, and the GUI Stop
-button uses the shared cancellation token. Some Wayland sessions limit global
-pointer/button visibility outside XWayland clients; keep the pointer over the
-game and retain access to the GUI Stop button.
-
-## Verification and behavior review
-
-Reviewed against main `9b54bacda0222ce7b9d15dbbb6b2500578e57282`, with
-`36b82fb` window-enumeration isolation, `8b078bb` GDI cleanup/full-read checks,
-and `9b54bac` stop-on-failure behavior retained.
-
-The PR's generic backpack tab OCR retries, extra scroll waits, panel retries and
-post-scroll baseline changes were removed from this port. Shared artifact,
-weapon, backpack and worker implementations remain identical to main.
-`--stop-on-failure` stops at the first OCR failure when enabled; otherwise it
-logs, skips that item and continues. There is no ten-error threshold. Windows
-click-at extraction preserves move -> 10 ms wait -> existing click behavior.
-
-Linux changes affecting operation are explicit: X11/uinput platform input,
-focus/liveness handling, early input permission failure, verified pointer
-movement, correct wheel directions, and Star Rail focus/geometry validation.
-HDR is rejected and marked unavailable in the UI. The same scan/export/result
-policies are used on both platforms.
-
-Tests run on Windows x86_64 MSVC and Ubuntu 24.04 WSL2, pinned Rust 1.95.0:
-
-| Regression group | Windows | Linux |
-| --- | --- | --- |
-| Core platform unit tests | 9 passed + concurrent enumeration test | 7 passed + isolated X11 fixture |
-| Genshin core/API/runtime | 255 passed | 255 passed (includes archive regression) |
-| Star Rail core | 97 passed | 97 passed + isolated native-device fixture |
-| Application unit tests | 25 passed | 17 passed |
-| GUI appearance/layout/feedback/shared/errors | 69 passed | 65 passed |
-| Windows updater restart | 4 passed, 1 subprocess helper ignored by direct runner | Windows-only |
-
-
-- Both Windows edition third-party dependency package/features sets compared exactly to a
-  clean main checkout (the checker ignores only the retired local capture-switch names). Linux-specific dependencies do not enter either set;
-  pktmon does not enter either Linux edition tree. Reproduce with
-  `python scripts/check_platform_dependencies.py --baseline-root <main-checkout>`.
-- Windows capture build and both-platform all-target checks, plus scanner,
-  GUI, error and updater regression tests.
-- Linux Genshin core/API tests, Star Rail core tests, application unit/GUI tests,
-  and isolated Xvfb tests through production capture/input/device APIs.
-- Real Linux GUI screenshots for both games, CJK text and light/dark palettes.
-- Actual ONNX Runtime archive download/extraction and v4/v5 model inference on a
-  checked-in image. This proves loading/inference, not game OCR accuracy.
-
-Useful platform commands:
+## Tests
 
 ```sh
 cargo test -p yas_core --features ort --lib
-xvfb-run -a cargo test -p yas_core --test linux_x11 -- --ignored
-xvfb-run -a cargo test -p hsr_scanner --test linux_device -- --ignored
-cargo test -p genshin_scanner --lib
+cargo test -p genshin_scanner --features capture --lib
 cargo test -p hsr_scanner --lib
 cargo test -p good_tools_app --features test-as-invoker --lib
 cargo test -p good_tools_app --features test-as-invoker \
   --test appearance --test gui_layout --test gui_feedback --test shared_games
 ```
 
-No real Genshin/Star Rail Linux game session was available. KWin/Mutter device
-delivery, portal live theme switching, fractional/multi-monitor Wayland input,
-multi-page game scanning and actual manager mutations still require operator
-testing. WSL/Xvfb checks must not be described as game compatibility validation.
-
-## Shared platform boundary and retired options
-
-OS implementation selection uses Rust's built-in compilation target (`target_os`),
-not independently selectable Windows/Linux Cargo features. `yas::window::NativeWindow`
-wraps the native handle without owning/destroying the game window. Private OS
-backends implement geometry, discovery, activation and foreground queries. Activation
-returns `Granted`, `Denied` or `Pending`; shared game code verifies pending compositor
-requests before continuing. Game-specific title/class checks remain game policy.
-
-Both games call `yas::capture::create_capturer` and
-`yas::system_control::prepared_control`; Windows retains BitBlt/WGC and its existing
-input timings, while Linux uses X11/XWayland and input permission preflight. Pointer
-drag sequencing and easing also share one implementation; existing backend pacing
-is passed as data, and failed movement always attempts button release. Shared
-controllers own navigation/retries, and both OS builds use the same ONNX Runtime
-preprocessing/inference/CTC decoder and model-selection settings.
-
-Removed unused paths/options:
-
-- `capturer_wgc`, `capturer_screenshots`: native backends are chosen by target.
-- `capturer_libwayshot`, its unused backend, unused `StreamingCapturer` and the
-  `GenericCapturer` alias whose constructors differed between operating systems.
-- `tract_onnx` and the alternate inference implementation unused by either edition.
-- Genshin's persisted/core `capture_method`, which execution already derived from HDR.
-- Persisted Genshin `save_on_cancel`, Star Rail `scanSaveOnCancel` and GUI state/preview
-  wiring. User scans already save partial results; manager jobs retain their separate
-  complete-result policy. Old JSON keys are accepted as unknown fields and disappear
-  on the next save, preserving other settings.
-
-Live CLI diagnostics, Star Rail's explicit diagnostic capture override, `capture`,
-`dev-tools`, `test-as-invoker` and `ort` remain supported. A missing GUI control alone
-is not grounds to delete a working CLI or internal manager policy.
+The live gamescope path is exercised with `gamescope_probe` and a real or
+headless gamescope instance; CI covers unit/API/shared behavior without a live
+gamescope session.

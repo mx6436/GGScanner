@@ -110,9 +110,12 @@ impl GenshinGameController {
             hdr_mode,
             super::pixel_profile::hdr_white_point(),
         )?;
-        let system_control = yas::system_control::prepared_control()?;
+        let system_control = yas::system_control::prepared_control(game_info.native_window_handle())?;
         #[cfg(target_os = "linux")]
-        log_info!("截图方式: X11/XWayland", "Capture method: X11/XWayland");
+        log_info!(
+            "截图方式: Gamescope（PipeWire）",
+            "Capture method: Gamescope (PipeWire)"
+        );
         Ok(Self {
             game_info,
             scaler,
@@ -144,7 +147,7 @@ impl GenshinGameController {
     /// Check RMB and cancel if pressed. Returns true if cancelled.
     pub fn check_rmb(&self) -> bool {
         #[cfg(target_os = "linux")]
-        if !utils::is_window_handle_valid(self.game_info.window_id) {
+        if !self.game_info.native_window().is_valid() {
             self.cancel.cancel(yas::cancel::StopReason::GameLost);
         }
         self.cancel.check_rmb()
@@ -248,8 +251,7 @@ impl GenshinGameController {
                 }
                 if self.focus_window(window, settle_ms) {
                     self.game_info.set_native_window(window);
-                    // X11 capture is bound to the selected client. Rebind it
-                    // if the game recreated its window, rather than capturing a stale id.
+                    // Rebind capture to the selected native window handle.
                     #[cfg(target_os = "linux")]
                     match yas::capture::create_capturer(
                         window.0,
@@ -392,9 +394,8 @@ impl GenshinGameController {
 impl GenshinGameController {
     /// Click at a position specified in base 1920x1080 coordinates.
     ///
-    /// Delegates to the platform backend: on Linux/Wayland the click may go
-    /// through the absolute touchscreen device (exact coordinates, no pointer
-    /// positioning), everything else moves the pointer and clicks.
+    /// Delegates to the platform backend (on Linux: libei absolute pointer
+    /// through the gamescope EIS socket).
     pub fn click_at(&mut self, base_x: f64, base_y: f64) {
         let x = self.game_info.window.left as f64 + self.scaler.scale_x(base_x);
         let y = self.game_info.window.top as f64 + self.scaler.scale_y(base_y);

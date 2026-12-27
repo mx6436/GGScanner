@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="gamescope_pipewire">
+  <interface name="gamescope_pipewire" version="1">
+    <request name="destroy" type="destructor"/>
+    <event name="stream_node">
+      <arg name="node_id" type="uint"/>
+    </event>
+  </interface>
+</protocol>

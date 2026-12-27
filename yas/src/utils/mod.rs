@@ -19,11 +19,6 @@ mod windows;
 pub use windows::*;
 
 #[cfg(target_os = "linux")]
-mod linux_x11;
-#[cfg(target_os = "linux")]
-pub use linux_x11::*;
-
-#[cfg(target_os = "linux")]
 pub fn available_memory_bytes() -> Option<u64> {
     // /proc/meminfo MemAvailable (kB).
     let content = std::fs::read_to_string("/proc/meminfo").ok()?;

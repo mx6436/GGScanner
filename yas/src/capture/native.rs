@@ -7,7 +7,7 @@ use std::rc::Rc;
 use crate::window::NativeWindowHandle;
 
 /// Create the native window capturer. Windows keeps BitBlt/WGC selection;
-/// Linux uses X11/XWayland and rejects unsupported HDR before capturing.
+/// Linux captures the gamescope output over PipeWire and rejects unsupported HDR.
 pub fn create_capturer(
     window: NativeWindowHandle,
     method: CaptureMethod,
@@ -28,6 +28,6 @@ pub fn create_capturer(
             !hdr,
             "Linux capture requires SDR; turn off HDR in the game and scanner settings"
         );
-        Ok(Rc::new(super::X11Capturer::new(window)?))
+        Ok(Rc::new(super::GamescopeCapturer::new(window)?))
     }
 }

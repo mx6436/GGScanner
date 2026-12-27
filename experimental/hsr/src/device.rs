@@ -14,6 +14,7 @@ use crate::{
     vision::Point,
 };
 
+#[cfg(target_os = "windows")]
 const HSR_WINDOW_TITLES: &[&str] = &[
     "Honkai: Star Rail",
     "崩坏：星穹铁道",
@@ -136,7 +137,7 @@ impl NativeHsrDevice {
             client_rect,
             verified_frame_dimensions: None,
             capturer,
-            control: yas::system_control::prepared_control().map_err(device_error)?,
+            control: yas::system_control::prepared_control(window).map_err(device_error)?,
             cancel,
         })
     }
@@ -225,15 +226,11 @@ impl NativeHsrDevice {
 
     #[cfg(target_os = "linux")]
     fn validate_window(&self) -> HsrResult<()> {
-        let found = yas::utils::enumerate_windows()
-            .map_err(device_error)?
-            .iter()
-            .any(|w| w.window == self.identity.window_id && w.title == self.identity.title);
-        if !found {
+        if !yas::gamescope::is_alive(self.identity.window_id) {
             return Err(HsrError::new(
                 "HSR-DEVICE-LOST",
                 hints::DEVICE_UNAVAILABLE,
-                "selected X11 window is no longer the located HSR client",
+                "selected gamescope instance is no longer running",
             ));
         }
         Ok(())
@@ -497,25 +494,17 @@ fn validate_aspect(width: u32, height: u32) -> HsrResult<()> {
 
 #[cfg(target_os = "linux")]
 fn locate_hsr_window() -> HsrResult<(yas::window::NativeWindowHandle, String, Rect<i32>)> {
-    let windows = yas::window::enumerate().map_err(device_error)?;
-    let candidates: Vec<_> = windows
-        .into_iter()
-        .filter(|(_, title)| HSR_WINDOW_TITLES.contains(&title.as_str()))
-        .collect();
-    if candidates.len() != 1 {
-        return Err(HsrError::new(
+    let instance = yas::gamescope::select_instance().map_err(|error| {
+        HsrError::new(
             "HSR-DEVICE-WINDOW",
             hints::DEVICE_UNAVAILABLE,
-            format!(
-                "expected one visible HSR X11/XWayland window, found {}",
-                candidates.len()
-            ),
-        ));
-    }
-    let (window, title) = candidates.into_iter().next().unwrap();
-    let rect = window.client_rect().map_err(device_error)?;
+            format!("no usable gamescope instance: {error}"),
+        )
+    })?;
+    let rect = instance.rect();
     validate_aspect(rect.width as u32, rect.height as u32)?;
-    Ok((window.0, title, rect))
+    let title = format!("gamescope-{}", instance.display_no);
+    Ok((instance.display_no, title, rect))
 }
 
 #[cfg(target_os = "windows")]

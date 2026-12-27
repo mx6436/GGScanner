@@ -2276,7 +2276,6 @@ dependencies = [
  "tokio-util",
  "tracing",
  "windows-sys 0.59.0",
- "x11rb",
  "yas_core",
 ]
 
@@ -6705,6 +6704,7 @@ name = "yas_core"
 version = "0.1.14"
 dependencies = [
  "anyhow",
+ "cc",
  "cocoa",
  "core-foundation 0.9.4",
  "core-graphics 0.23.2",
@@ -6714,18 +6714,21 @@ dependencies = [
  "image 0.25.10",
  "lazy_static",
  "libc",
+ "libloading",
  "log",
  "ndarray",
  "ort",
  "paste",
+ "pkg-config",
  "regex",
  "screenshots",
  "serde",
  "serde_json",
+ "wayland-backend 0.3.17",
+ "wayland-client 0.31.15",
+ "wayland-scanner 0.31.11",
  "windows 0.58.0",
  "windows-sys 0.59.0",
- "x11rb",
- "xkeysym",
 ]
 
 [[package]]

@@ -27,10 +27,10 @@ pub use windows_capturer::WindowsCapturer;
 
 // linux
 #[cfg(target_os = "linux")]
-mod x11_capturer;
+mod gamescope_capturer;
 
 #[cfg(target_os = "linux")]
-pub use x11_capturer::X11Capturer;
+pub use gamescope_capturer::GamescopeCapturer;
 
 mod native;
 pub use native::create_capturer;

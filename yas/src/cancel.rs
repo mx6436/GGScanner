@@ -110,11 +110,9 @@ fn raw_rmb_pressed() -> bool {
 
 #[cfg(target_os = "linux")]
 fn raw_rmb_pressed() -> bool {
-    // Query the root-window pointer mask; bit 10 is Button3 (right button).
-    match crate::utils::query_pointer() {
-        Ok(pointer) => (pointer.mask & crate::utils::BUTTON3_MASK) != 0,
-        Err(_) => false,
-    }
+    // The gamescope controller injects through libei and cannot observe the
+    // physical mouse. GUI Stop / cancellation tokens remain available.
+    false
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]

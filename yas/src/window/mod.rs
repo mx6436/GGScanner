@@ -14,7 +14,7 @@ mod backend;
 #[path = "linux.rs"]
 mod backend;
 
-/// Activation can be synchronous (Win32) or compositor-mediated (XWayland).
+/// Activation can be synchronous (Win32) or virtual (gamescope output).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FocusRequest {
     Granted,

@@ -9,6 +9,8 @@ pub mod lang;
 pub mod capture;
 pub mod common;
 pub mod game_info;
+#[cfg(target_os = "linux")]
+pub mod gamescope;
 pub mod native_crash;
 #[cfg(feature = "ort")]
 pub mod ocr;
