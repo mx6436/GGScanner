@@ -8,13 +8,15 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs,
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 pub const DATA_URL: &str = "https://ggartifact.com/good/genshin_scanner_data.json";
-const CACHE_PATH: &str = "data/genshin_scanner_data.json";
+fn cache_path() -> PathBuf {
+    crate::cli::exe_dir().join("data/genshin_scanner_data.json")
+}
 const TTL: u64 = 2 * 3600;
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 static LOCK: Mutex<()> = Mutex::new(());
@@ -61,11 +63,11 @@ struct DiskCache {
 }
 
 pub fn load() -> Result<ScannerData> {
-    load_from_url(Path::new(CACHE_PATH), DATA_URL, false)
+    load_from_url(&cache_path(), DATA_URL, false)
 }
 
 pub fn force_refresh() -> Result<()> {
-    load_from_url(Path::new(CACHE_PATH), DATA_URL, true).map(|_| ())
+    load_from_url(&cache_path(), DATA_URL, true).map(|_| ())
 }
 
 pub fn cache_updated_at() -> Option<u64> {
@@ -74,7 +76,7 @@ pub fn cache_updated_at() -> Option<u64> {
     struct Metadata {
         fetched_at: u64,
     }
-    let file = fs::File::open(CACHE_PATH).ok()?;
+    let file = fs::File::open(cache_path()).ok()?;
     let metadata: Metadata = serde_json::from_reader(std::io::BufReader::new(file)).ok()?;
     (metadata.fetched_at > 0).then_some(metadata.fetched_at)
 }

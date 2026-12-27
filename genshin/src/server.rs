@@ -52,11 +52,10 @@ fn timestamp_string() -> String {
 
 /// Save a request body as a timestamped JSON file in the log/ directory.
 fn save_request(endpoint: &str, body: &str) {
-    if let Err(error) = yas::utils::request_log::save_request_log(
-        std::path::Path::new("log"),
-        endpoint,
-        body.as_bytes(),
-    ) {
+    let log_dir = crate::cli::exe_dir().join("log");
+    if let Err(error) =
+        yas::utils::request_log::save_request_log(&log_dir, endpoint, body.as_bytes())
+    {
         log_error_with_diagnostic("无法保存请求日志。", "Could not save request log.", error);
     }
 }
@@ -70,7 +69,7 @@ fn save_job_good_export(
     artifacts: Option<Vec<GoodArtifact>>,
     achievements: Option<Vec<u32>>,
 ) {
-    let log_dir = std::path::PathBuf::from("log").join("job_data");
+    let log_dir = crate::cli::exe_dir().join("log").join("job_data");
     if let Err(e) = std::fs::create_dir_all(&log_dir) {
         let zh_hint = format!(
             "任务 {} 的数据无法保存，因为无法创建数据日志文件夹 {}。",

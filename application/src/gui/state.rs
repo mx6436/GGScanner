@@ -21,18 +21,7 @@ pub fn persist_error_report(
     file_name: &str,
     full_error: &str,
 ) -> anyhow::Result<std::path::PathBuf> {
-    let base_dir = match std::env::current_exe() {
-        Ok(path) => match path.parent() {
-            Some(parent) => parent.to_path_buf(),
-            None => std::env::current_dir()
-                .context("the application path has no parent and the current directory is unavailable")?,
-        },
-        Err(executable_error) => std::env::current_dir().with_context(|| {
-            format!(
-                "neither the application directory nor current directory could be located; application-path error: {executable_error}"
-            )
-        })?,
-    };
+    let base_dir = genshin_scanner::cli::exe_dir();
     let log_dir = base_dir.join("log");
     std::fs::create_dir_all(&log_dir).with_context(|| {
         format!(

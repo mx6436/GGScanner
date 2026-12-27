@@ -38,12 +38,33 @@ pub fn config_path() -> PathBuf {
     exe_dir().join(CONFIG_FILE_REL)
 }
 
-/// Get the directory containing the running executable.
+/// Get the directory used for writable application data.
 pub fn exe_dir() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(dir) = std::env::var_os("GGSCANNER_DATA_DIR").filter(|value| !value.is_empty()) {
+            return PathBuf::from(dir);
+        }
+        let data_home = std::env::var_os("XDG_DATA_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|value| !value.is_empty())
+                    .map(|home| PathBuf::from(home).join(".local/share"))
+            })
+            .unwrap_or_else(|| PathBuf::from("."));
+        return data_home.join("ggscanner");
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+    }
 }
 
 // ================================================================

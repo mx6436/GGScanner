@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{bail, Context, Result};
@@ -18,8 +18,13 @@ use yas::{log_debug, log_info, log_warn};
 use crate::scanner::common::fuzzy_match::fuzzy_match_map;
 
 const CATALOG_URL: &str = "https://ggartifact.com/good/mapping_achievements.json";
-const CATALOG_CACHE_PATH: &str = "data/mapping_achievements.json";
-const CATALOG_META_PATH: &str = "data/mapping_achievements_meta.json";
+fn catalog_cache_path() -> PathBuf {
+    crate::cli::exe_dir().join("data/mapping_achievements.json")
+}
+
+fn catalog_meta_path() -> PathBuf {
+    crate::cli::exe_dir().join("data/mapping_achievements_meta.json")
+}
 
 const CATALOG_TTL_SECS: u64 = 24 * 3600;
 
@@ -159,7 +164,7 @@ pub struct AchievementCatalog {
 
 impl AchievementCatalog {
     pub fn cache_updated_at() -> Option<u64> {
-        if !Path::new(CATALOG_CACHE_PATH).is_file() {
+        if !catalog_cache_path().is_file() {
             return None;
         }
         let fetched = load_meta().last_fetch_time;
@@ -189,8 +194,9 @@ impl AchievementCatalog {
     }
 
     fn load_from_cache() -> Result<Self> {
-        let raw = fs::read_to_string(CATALOG_CACHE_PATH)
-            .with_context(|| format!("achievement catalog cache missing: {CATALOG_CACHE_PATH}"))?;
+        let cache_path = catalog_cache_path();
+        let raw = fs::read_to_string(&cache_path)
+            .with_context(|| format!("achievement catalog cache missing: {}", cache_path.display()))?;
         let data: MappingAchievementsFile = serde_json::from_str(&raw)
             .context("achievement catalog cache is not mapping_achievements.json")?;
         Self::from_mapping_file(data)
@@ -556,7 +562,8 @@ fn now_secs() -> u64 {
 }
 
 fn load_meta() -> CatalogMeta {
-    let content = match fs::read_to_string(CATALOG_META_PATH) {
+    let meta_path = catalog_meta_path();
+    let content = match fs::read_to_string(&meta_path) {
         Ok(content) => content,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return CatalogMeta::default()
@@ -584,7 +591,8 @@ fn load_meta() -> CatalogMeta {
 }
 
 fn save_meta(meta: &CatalogMeta) -> Result<()> {
-    if let Some(parent) = Path::new(CATALOG_META_PATH).parent() {
+    let meta_path = catalog_meta_path();
+    if let Some(parent) = meta_path.parent() {
         fs::create_dir_all(parent).with_context(|| {
             format!(
                 "achievement catalog cache directory could not be created: {}",
@@ -594,8 +602,11 @@ fn save_meta(meta: &CatalogMeta) -> Result<()> {
     }
     let json = serde_json::to_string(meta)
         .context("achievement catalog cache metadata serialization failed")?;
-    fs::write(CATALOG_META_PATH, json).with_context(|| {
-        format!("achievement catalog cache metadata could not be written: {CATALOG_META_PATH}")
+    fs::write(&meta_path, json).with_context(|| {
+        format!(
+            "achievement catalog cache metadata could not be written: {}",
+            meta_path.display()
+        )
     })
 }
 
@@ -615,7 +626,8 @@ fn fetch_if_needed(force: bool) -> Result<()> {
 
     log_info!("正在获取成就目录...", "Fetching achievement catalog...");
 
-    if let Some(parent) = Path::new(CATALOG_CACHE_PATH).parent() {
+    let cache_path = catalog_cache_path();
+    if let Some(parent) = cache_path.parent() {
         fs::create_dir_all(parent).with_context(|| {
             format!(
                 "achievement catalog cache directory could not be created: {}",
@@ -636,11 +648,14 @@ fn fetch_if_needed(force: bool) -> Result<()> {
                     bail!("downloaded mapping_achievements.json has no achievements");
                 }
                 AchievementCatalog::from_mapping_file(parsed)?;
-                let temporary = Path::new(CATALOG_CACHE_PATH).with_extension("json.tmp");
+                let temporary = cache_path.with_extension("json.tmp");
                 fs::write(&temporary, &body).with_context(|| {
-                    format!("achievement catalog cache could not be written: {CATALOG_CACHE_PATH}")
+                    format!(
+                        "achievement catalog cache could not be written: {}",
+                        cache_path.display()
+                    )
                 })?;
-                fs::rename(temporary, CATALOG_CACHE_PATH)?;
+                fs::rename(temporary, &cache_path)?;
                 save_meta(&CatalogMeta {
                     last_fetch_time: now_secs(),
                 })?;

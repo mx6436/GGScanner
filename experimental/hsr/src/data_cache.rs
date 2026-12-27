@@ -7,7 +7,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
     fs,
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -15,6 +15,10 @@ use std::{
 pub const DATA_CACHE_URL: &str = "https://hsr.ggartifact.com/good/hsr_scanner_data.json";
 pub const DATA_CACHE_DIRECTORY: &str = "data/hsr";
 const DATA_FILE: &str = "hsr_scanner_data.json";
+
+fn cache_directory() -> PathBuf {
+    genshin_scanner::cli::exe_dir().join(DATA_CACHE_DIRECTORY)
+}
 // Old combined and briefly separated caches are removed at the new boundary.
 const TTL: u64 = 2 * 3600;
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -74,7 +78,7 @@ fn error(code: &'static str, detail: impl Into<String>) -> HsrError {
 }
 
 pub fn load_data_cache() -> HsrResult<ReferenceCache> {
-    match load_from_url(Path::new(DATA_CACHE_DIRECTORY), DATA_CACHE_URL, false) {
+    match load_from_url(&cache_directory(), DATA_CACHE_URL, false) {
         Ok(cache) => Ok(cache),
         Err(error) if error.code() == "HSR-REF-CACHE-CLEANUP" => Err(error),
         Err(error) => match crate::load_embedded_gilore_reference() {
@@ -92,7 +96,7 @@ pub fn load_data_cache() -> HsrResult<ReferenceCache> {
 }
 
 pub fn force_refresh() -> HsrResult<()> {
-    load_from_url(Path::new(DATA_CACHE_DIRECTORY), DATA_CACHE_URL, true).map(|_| ())
+    load_from_url(&cache_directory(), DATA_CACHE_URL, true).map(|_| ())
 }
 
 /// Metadata for the UI. Reading it does not load or refresh the reference data.
@@ -106,7 +110,7 @@ fn document_updated_at(filename: &str) -> Option<u64> {
     struct Metadata {
         fetched_at: u64,
     }
-    let file = fs::File::open(Path::new(DATA_CACHE_DIRECTORY).join(filename)).ok()?;
+    let file = fs::File::open(cache_directory().join(filename)).ok()?;
     let metadata: Metadata = serde_json::from_reader(std::io::BufReader::new(file)).ok()?;
     (metadata.fetched_at > 0).then_some(metadata.fetched_at)
 }

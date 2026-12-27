@@ -65,7 +65,8 @@ struct FileLogSink {
 impl GuiLogger {
     pub fn new(scanner: Arc<LogStore>, manager: Arc<LogStore>, _max_lines: usize) -> Self {
         // Create log/ directory and open a timestamped log file
-        let file_sink = match std::fs::create_dir_all("log") {
+        let log_dir = genshin_scanner::cli::exe_dir().join("log");
+        let file_sink = match std::fs::create_dir_all(&log_dir) {
             Err(error) => {
                 push_file_logging_error(
                     &scanner,
@@ -78,7 +79,7 @@ impl GuiLogger {
             },
             Ok(()) => {
                 let ts = format_timestamp().replace(':', "-");
-                let path = format!("log/run_{}.log", ts);
+                let path = log_dir.join(format!("run_{}.log", ts));
                 match std::fs::File::create(&path) {
                     Err(error) => {
                         push_file_logging_error(

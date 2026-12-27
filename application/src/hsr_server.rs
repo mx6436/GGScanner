@@ -234,8 +234,9 @@ fn handle(
     }
     if dump_job_data {
         let endpoint = if manage { "hsr_manage" } else { "hsr_scan" };
+        let log_dir = genshin_scanner::cli::exe_dir().join("log");
         if let Err(error) =
-            yas::utils::request_log::save_request_log(std::path::Path::new("log"), endpoint, &bytes)
+            yas::utils::request_log::save_request_log(&log_dir, endpoint, &bytes)
         {
             yas::log_error!(
                 "无法保存星铁请求数据：{:#}",
